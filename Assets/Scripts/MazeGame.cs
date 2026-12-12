@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -42,6 +41,7 @@ public class MazeGame : MonoBehaviour
 
     private bool won;
     private bool lost;
+    private bool paused;
 
     private float lastWallHitTime = -10f;
     private float lastEnemyHitTime = -10f;
@@ -59,6 +59,8 @@ public class MazeGame : MonoBehaviour
 
     private void Awake()
     {
+        Time.timeScale = 1f;
+        paused = false;
         columns = Mathf.Max(5, columns);
         rows = Mathf.Max(5, rows);
         lives = Mathf.Max(1, playerLives);
@@ -179,6 +181,28 @@ public class MazeGame : MonoBehaviour
 
             cells[next.x, next.y].visited = true;
             stack.Push(next);
+        }
+
+        int extraPaths = columns * rows / 5;
+
+        for (int i = 0; i < extraPaths; i++)
+        {
+            int x = Random.Range(0, columns);
+            int y = Random.Range(0, rows);
+            Cell cell = cells[x, y];
+            List<Vector2Int> directions = new List<Vector2Int>();
+
+            if (y < rows - 1 && cell.north)
+                directions.Add(Vector2Int.up);
+            if (x < columns - 1 && cell.east)
+                directions.Add(Vector2Int.right);
+            if (y > 0 && cell.south)
+                directions.Add(Vector2Int.down);
+            if (x > 0 && cell.west)
+                directions.Add(Vector2Int.left);
+
+            if (directions.Count > 0)
+                RemoveWall(new Vector2Int(x, y), directions[Random.Range(0, directions.Count)]);
         }
 
         CreateBlock(
@@ -669,7 +693,7 @@ public class MazeGame : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (playerBody == null || won || lost)
+        if (playerBody == null || won || lost || paused)
             return;
 
         Vector2 input = Vector2.zero;
@@ -752,6 +776,39 @@ public class MazeGame : MonoBehaviour
             hud
         );
 
+        if (!won && !lost)
+        {
+            if (GUI.Button(
+                new Rect(Screen.width - 150, 15, 130, 45),
+                paused ? "Play" : "Pausar"))
+            {
+                paused = !paused;
+                Time.timeScale = paused ? 0f : 1f;
+            }
+        }
+
+        if (GUI.Button(
+            new Rect(Screen.width - 300, 15, 130, 45),
+            "Salir del juego"))
+        {
+            SalirDelJuego();
+        }
+
+        if (paused)
+        {
+            GUIStyle pauseStyle = new GUIStyle(GUI.skin.box);
+            pauseStyle.fontSize = Mathf.Max(28, Screen.height / 20);
+            pauseStyle.alignment = TextAnchor.MiddleCenter;
+            pauseStyle.normal.textColor = Color.yellow;
+
+            GUI.Box(
+                new Rect(Screen.width * 0.3f, Screen.height * 0.4f,
+                Screen.width * 0.4f, 100),
+                "JUEGO PAUSADO",
+                pauseStyle
+            );
+        }
+
         GUIStyle hint = new GUIStyle(GUI.skin.label);
 
         hint.fontSize = Mathf.Max(14, Screen.height / 45);
@@ -797,6 +854,7 @@ public class MazeGame : MonoBehaviour
                 ),
                 "Reiniciar"))
             {
+                Time.timeScale = 1f;
                 UnityEngine.SceneManagement.SceneManager.LoadScene(
                     UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex
                 );
@@ -804,8 +862,20 @@ public class MazeGame : MonoBehaviour
         }
     }
 
+    private void SalirDelJuego()
+    {
+        Time.timeScale = 1f;
+        Application.Quit();
+
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#endif
+    }
+
     private void OnDestroy()
     {
+        Time.timeScale = 1f;
+
         if (whiteSprite != null)
             Destroy(whiteSprite);
 
